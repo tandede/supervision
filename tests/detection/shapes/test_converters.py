@@ -889,6 +889,20 @@ def test_mask_to_rle(
     ("rle", "resolution_wh", "expected_mask", "exception"),
     [
         pytest.param(
+            np.array([2**32 + 6], dtype=np.uint64),
+            (3, 2),
+            None,
+            pytest.raises(OverflowError, match="int32"),
+            id="unsigned-run-wraps-to-image-area",
+        ),
+        pytest.param(
+            np.array([6 - 2**32], dtype=np.int64),
+            (3, 2),
+            None,
+            pytest.raises(OverflowError, match="int32"),
+            id="negative-run-wraps-to-image-area",
+        ),
+        pytest.param(
             [Decimal("0.0"), Fraction(4)],
             (2, 2),
             np.ones((2, 2), dtype=bool),

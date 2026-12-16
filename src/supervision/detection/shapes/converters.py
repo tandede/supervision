@@ -1349,9 +1349,9 @@ def rle_to_mask(
 
     Raises:
         ValueError: If uncompressed counts are non-finite or fractional, a count
-            is negative, or the total pixel count differs from the expected mask
-            size.
-        OverflowError: If a count in a compressed string is outside the int32 range.
+            within the int32 range is negative, or the total pixel count differs
+            from the expected mask size.
+        OverflowError: If a run length is outside the int32 range.
 
     Examples:
         ```pycon
@@ -1378,8 +1378,16 @@ def rle_to_mask(
     if isinstance(rle, str):
         counts: npt.NDArray[np.int32] = _compressed_rle_to_counts(rle)
     else:
-        _require_whole_rle_counts(rle)
-        counts = np.asarray(rle, dtype=np.int32)
+        raw = np.asarray(rle)
+        numeric = raw.dtype.kind in _NUMERIC_DTYPE_KINDS
+        values = raw if numeric else rle
+        _require_whole_rle_counts(values)
+        # A wide integer can wrap to a valid pixel count when cast to int32.
+        if numeric and raw.size and not np.can_cast(raw.dtype, np.int32):
+            low, high = int(raw.min()), int(raw.max())
+            if low < _INT32_LIMITS.min or high > _INT32_LIMITS.max:
+                raise OverflowError("COCO RLE counts exceed int32 range.")
+        counts = np.asarray(values, dtype=np.int32)
 
     width, height = resolution_wh
 
